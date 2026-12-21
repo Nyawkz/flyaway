@@ -17,6 +17,14 @@ export class LIFNetwork {
       }
       return row;
     });
+    // Deliberate feed-forward pathways make this prototype responsive while
+    // retaining explicit membrane integration and spike-based transmission.
+    for (let i=42;i<78;i++) for (let j=0;j<42;j++) {
+      if ((i*5+j*3)%7===0) this.weights[i][j] += .72;
+    }
+    for (let i=78;i<96;i++) for (let j=42;j<78;j++) {
+      if ((i*11+j*7)%9===0) this.weights[i][j] += .88;
+    }
     this.groups = {
       visual: [0,24], sensory: [24,42], interneurons: [42,78],
       motor: [78,96]

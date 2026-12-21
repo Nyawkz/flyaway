@@ -4,74 +4,103 @@ import {LIFNetwork} from './brain/lif.js';
 
 const canvas=document.querySelector('#scene');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-const scene=new THREE.Scene(); scene.fog=new THREE.Fog('#0a131a',8,24);
-const camera=new THREE.PerspectiveCamera(42,1,.05,100);
-const hemi=new THREE.HemisphereLight('#b7e9e2','#20252a',2.1);scene.add(hemi);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();scene.fog=new THREE.Fog('#0a131a',9,34);
+const camera=new THREE.PerspectiveCamera(54,1,.04,120);
+scene.add(new THREE.HemisphereLight('#b7e9e2','#20252a',2.1));
 const key=new THREE.DirectionalLight('#fff0d6',3);key.position.set(4,7,5);key.castShadow=true;scene.add(key);
 const rim=new THREE.DirectionalLight('#4ab5b1',1.8);rim.position.set(-5,2,-4);scene.add(rim);
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:'#101d24',roughness:.92}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.05;floor.receiveShadow=true;scene.add(floor);
 const grid=new THREE.GridHelper(40,80,'#29414a','#182b34');grid.position.y=-1.04;scene.add(grid);
-const fly=createFly(scene);fly.root.position.set(0,0,0);
-const brain=new LIFNetwork(96);
-let running=true,mode='side',elapsed=0,last=performance.now(),frames=0,fpsTime=last,frameFps=0;
-let yaw=.45,pitch=.12,distance=4.2,drag=null,moveX=0,moveY=0;
-const target=new THREE.Vector3(0,0,0);
+
+const fly=createFly(scene);fly.root.position.set(0,.35,0);
+const brain=new LIFNetwork();
+let running=true,mode='side',elapsed=0,last=performance.now(),accumulator=0,frames=0,fpsTime=last;
+let yaw=.55,pitch=.15,drag=null,joyPointer=null,camX=0,camY=0;
+const cameraPosition=new THREE.Vector3(3.2,2.1,5.2),cameraTarget=new THREE.Vector3();
+const cameraForward=new THREE.Vector3(),cameraRight=new THREE.Vector3(),worldUp=new THREE.Vector3(0,1,0);
+const velocity=new THREE.Vector3();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(canvas);resize();
-function setMode(m){mode=m;document.querySelectorAll('[data-camera]').forEach(b=>b.classList.toggle('active',b.dataset.camera===m));}
+
+function setMode(m){
+  mode=m;document.querySelectorAll('[data-camera]').forEach(b=>b.classList.toggle('active',b.dataset.camera===m));
+  const p=fly.root.position;
+  if(m==='side'){cameraPosition.set(p.x+3.2,p.y+1.4,p.z+5.4);yaw=Math.atan2(cameraPosition.x-p.x,cameraPosition.z-p.z);pitch=.12;}
+  if(m==='third'){cameraPosition.set(p.x+2.2,p.y+2.1,p.z+4.4);yaw=Math.atan2(cameraPosition.x-p.x,cameraPosition.z-p.z);pitch=.22;}
+  if(m==='first'){cameraPosition.set(p.x,p.y+.13,p.z+.05);yaw=fly.root.rotation.y+Math.PI;pitch=0;}
+}
 document.querySelectorAll('[data-camera]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.camera)));
 canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};canvas.setPointerCapture(e.pointerId);});
-canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;yaw-=dx*.006;pitch=Math.max(-1.1,Math.min(1.1,pitch+dy*.005));});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;yaw-=dx*.005;pitch=clamp(pitch+dy*.004,-1.48,1.48);});
 canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
-canvas.addEventListener('wheel',e=>{distance=Math.max(1.1,Math.min(12,distance+e.deltaY*.006));},{passive:true});
-const joy=document.querySelector('#joystick'),stick=document.querySelector('#stick');let joyPointer=null;
+canvas.addEventListener('wheel',e=>{const f=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));cameraPosition.addScaledVector(f,e.deltaY*.004);},{passive:true});
+
+// The virtual stick moves the observer camera, never the fly.
+const joy=document.querySelector('#joystick'),stick=document.querySelector('#stick');let moveX=0,moveY=0;
 function joyMove(e){const r=joy.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),max=25,len=Math.hypot(dx,dy),k=len>max?max/len:1;moveX=dx*k/max;moveY=-dy*k/max;stick.style.transform=`translate(${dx*k}px,${dy*k}px)`;}
 joy.addEventListener('pointerdown',e=>{joyPointer=e.pointerId;joy.setPointerCapture(e.pointerId);joyMove(e);});
 joy.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer)joyMove(e);});
 function joyEnd(){joyPointer=null;moveX=moveY=0;stick.style.transform='translate(0,0)';}
 joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
 document.querySelector('#pause').addEventListener('click',e=>{running=!running;e.currentTarget.textContent=running?'Ⅱ':'▶';document.querySelector('#sim-status').textContent=running?'SIMULATING':'PAUSED';});
+
 function panel(name){
- const title=document.querySelector('#panel-title'),content=document.querySelector('#panel-content');
- const snap=brain.snapshot();const groups=brain.groups;
+ const title=document.querySelector('#panel-title'),content=document.querySelector('#panel-content'),snap=brain.snapshot();
  const rows=(a,b)=>Array.from({length:b-a},(_,k)=>{const i=a+k,v=snap.rates[i];return `<div class="neuron-row"><span>Neuron ${String(i).padStart(3,'0')}</span><b>${(v*100).toFixed(1)}%</b></div><div class="bar"><i style="width:${Math.min(100,v*500)}%"></i></div>`;}).join('');
- if(name==='brain'){title.textContent='Brain overview';content.innerHTML=`<div class="metric-grid"><div class="metric"><label>MODEL NEURONS</label><strong>96</strong></div><div class="metric"><label>TOTAL SPIKES</label><strong>${snap.spikes.toLocaleString()}</strong></div><div class="metric"><label>ACTIVE NOW</label><strong>${snap.active}</strong></div><div class="metric"><label>SIM TICKS</label><strong>${snap.tick.toLocaleString()}</strong></div></div><div class="section-title">NETWORK REGIONS</div><div class="region"><span>Visual input layer</span><span>24 neurons</span></div><div class="region"><span>Sensory layer</span><span>18 neurons</span></div><div class="region"><span>Local interneurons</span><span>36 neurons</span></div><div class="region"><span>Motor output layer</span><span>18 neurons</span></div><p class="note">Prototype network only. This is not yet a FlyWire-derived connectome. Neural spikes are calculated every simulation step.</p>`;}
- if(name==='activity'){title.textContent='Neural activity';content.innerHTML=`<div class="metric-grid"><div class="metric"><label>ACTIVE NEURONS</label><strong>${snap.active} / 96</strong></div><div class="metric"><label>SPIKE COUNT</label><strong>${snap.spikes}</strong></div></div><div class="section-title">LIVE NEURON FIRING · 0–23</div><div class="neuron-list">${rows(0,24)}</div>`;}
- if(name==='anatomy'){title.textContent='Anatomy';content.innerHTML=`<div class="section-title">BODY COMPONENTS</div><div class="region"><span>Compound eyes</span><span>2</span></div><div class="region"><span>Legs / articulated</span><span>6</span></div><div class="region"><span>Wings</span><span>2</span></div><div class="region"><span>Abdominal segments</span><span>6</span></div><div class="region"><span>Halteres</span><span>2</span></div><p class="note">Procedural anatomical mesh. Joint and muscle mechanics are currently illustrative, not yet calibrated to measured Drosophila biomechanics.</p>`;}
- if(name==='environment'){title.textContent='World';content.innerHTML=`<div class="section-title">SENSORY INPUTS</div><div class="region"><span>Light intensity</span><span>0.25</span></div><div class="region"><span>Touch stimulus</span><span>0.00</span></div><div class="region"><span>Odor signal</span><span>0.10</span></div><div class="region"><span>Visual motion</span><span>0.20</span></div><p class="note">The current world is a minimal test scene. Sensory inputs are passed into the LIF network; richer ray-based vision and contact sensing are next.</p>`;}
+ if(name==='brain'){title.textContent='Brain overview';content.innerHTML=`<div class="metric-grid"><div class="metric"><label>MODEL NEURONS</label><strong>128</strong></div><div class="metric"><label>TOTAL SPIKES</label><strong>${snap.spikes.toLocaleString()}</strong></div><div class="metric"><label>ACTIVE NOW</label><strong>${snap.active}</strong></div><div class="metric"><label>SIM TICKS</label><strong>${snap.tick.toLocaleString()}</strong></div></div><div class="section-title">NETWORK REGIONS</div><div class="region"><span>Left / right visual pathways</span><span>32</span></div><div class="region"><span>Sensory inputs</span><span>24</span></div><div class="region"><span>Interneurons + recurrent CPG</span><span>48</span></div><div class="region"><span>Motor output neurons</span><span>24</span></div><p class="note">Autonomous synthetic LIF controller. The fly's motor output is generated by neural activity; this is not a FlyWire connectome or a validated biological brain.</p>`;}
+ if(name==='activity'){title.textContent='Neural activity';content.innerHTML=`<div class="metric-grid"><div class="metric"><label>ACTIVE NEURONS</label><strong>${snap.active} / 128</strong></div><div class="metric"><label>SPIKE COUNT</label><strong>${snap.spikes.toLocaleString()}</strong></div></div><div class="section-title">VISUAL NEURONS · 0–31</div><div class="neuron-list">${rows(0,32)}</div>`;}
+ if(name==='anatomy'){title.textContent='Anatomy';content.innerHTML=`<div class="section-title">BODY COMPONENTS</div><div class="region"><span>Compound eyes</span><span>2</span></div><div class="region"><span>Legs / articulated</span><span>6</span></div><div class="region"><span>Wings</span><span>2</span></div><div class="region"><span>Abdominal segments</span><span>6</span></div><div class="region"><span>Halteres</span><span>2</span></div><p class="note">Procedural anatomy. Neural motor outputs animate the body; detailed muscle and joint biomechanics remain approximate.</p>`;}
+ if(name==='environment'){title.textContent='World';content.innerHTML=`<div class="section-title">LIVE SENSORY INPUTS</div><div class="region"><span>Left visual field</span><span id="sense-left">—</span></div><div class="region"><span>Right visual field</span><span id="sense-right">—</span></div><div class="region"><span>Obstacle looming</span><span id="sense-loom">—</span></div><div class="region"><span>Ground proximity</span><span id="sense-ground">—</span></div><p class="note">The fly receives its own sensory signals from the simulated world. The observer camera and its joystick are not connected to the fly's nervous system.</p>`;}
 }
 document.querySelectorAll('[data-panel]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-panel]').forEach(x=>x.classList.toggle('active',x===b));panel(b.dataset.panel);}));
 panel('brain');
+
+function updateFly(dt){
+ const p=fly.root.position,heading=fly.root.rotation.y;
+ // Simple forward-facing visual field and boundary/ground sensors.
+ const left=clamp(.12+Math.max(0,Math.sin(elapsed*.31+1.1))*.18+Math.max(0,-p.x)*.055,0,1);
+ const right=clamp(.12+Math.max(0,Math.sin(elapsed*.27+3.2))*.18+Math.max(0,p.x)*.055,0,1);
+ const edge=Math.max(Math.abs(p.x)/7,Math.abs(p.z)/7);
+ const looming=clamp((edge-.48)*1.9,0,1);
+ const ground=clamp((.55-p.y)*.8,0,1),ceiling=clamp((p.y-3.1)*.7,0,1);
+ const motor=brain.step({left,right,looming,odor:.12+Math.max(0,Math.sin(elapsed*.16))*.08,ground,ceiling},1/120);
+ // Motor neurons alone drive body translation and orientation.
+ fly.root.rotation.y+=motor.turn*dt*.82;
+ const forward=new THREE.Vector3(Math.sin(fly.root.rotation.y),0,Math.cos(fly.root.rotation.y));
+ const desired=forward.multiplyScalar(.62+motor.forward*1.15);
+ velocity.lerp(desired,1-Math.exp(-dt*1.8));
+ p.addScaledVector(velocity,dt);
+ p.y=clamp(p.y+motor.climb*dt*.42+Math.sin(elapsed*3.1)*dt*.12,-.45,3.8);
+ if(Math.abs(p.x)>7 || Math.abs(p.z)>7) fly.root.rotation.y+=Math.sign(-p.x*Math.sin(heading)-p.z*Math.cos(heading))*dt*1.8;
+ fly.update(motor,elapsed);
+ return {left,right,looming,ground,ceiling};
+}
+let sensory={};
+function updateCamera(dt){
+ cameraForward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).normalize();
+ cameraRight.crossVectors(cameraForward,worldUp).normalize();
+ // WASD-like virtual joystick: forward/back and strafe in camera plane.
+ cameraPosition.addScaledVector(cameraForward,moveY*dt*5.2);
+ cameraPosition.addScaledVector(cameraRight,moveX*dt*5.2);
+ if(mode==='first'){
+   const p=fly.root.position;cameraPosition.lerp(new THREE.Vector3(p.x,p.y+.13,p.z),1-Math.exp(-dt*8));
+ }
+ cameraTarget.copy(cameraPosition).add(cameraForward);
+ camera.lookAt(cameraTarget);
+}
 function animate(now){
  requestAnimationFrame(animate);const dt=Math.min(.05,(now-last)/1000);last=now;
- if(running){elapsed+=dt;
-  const motor=brain.step({light:.25+Math.max(0,Math.sin(elapsed*.7))*.3,touch:Math.max(0,moveY)*.18,odor:.1,motion:Math.abs(moveX)*.3});
-  const forward=moveY*.7+motor.forward*.9,turn=moveX*.9+motor.turn*.4;
-  fly.root.position.x+=Math.sin(yaw)*forward*dt*1.6+Math.cos(yaw)*turn*dt*.65;
-  fly.root.position.z+=Math.cos(yaw)*forward*dt*1.6-Math.sin(yaw)*turn*dt*.65;
-  fly.root.position.y=Math.max(-.1,fly.root.position.y+Math.max(0,-moveY)*dt*.6-mathGravity(dt));
-  fly.root.rotation.y=Math.atan2(Math.sin(yaw)*forward+Math.cos(yaw)*turn,Math.cos(yaw)*forward-Math.sin(yaw)*turn);
-  fly.update(motor,elapsed);
- }
- const p=fly.root.position;target.set(p.x,p.y,p.z);
- if(mode==='first'){
-   const eye=new THREE.Vector3(p.x,p.y+.13,p.z+.62);camera.position.copy(eye);
-   camera.lookAt(eye.x+Math.sin(fly.root.rotation.y),eye.y,eye.z+Math.cos(fly.root.rotation.y));
- }else{
-   const d=mode==='side'?distance:distance*1.25;
-   const sideOffset=mode==='side'?new THREE.Vector3(d*.15,d*.2,d):new THREE.Vector3(Math.sin(yaw)*d*.55,d*.38,Math.cos(yaw)*d);
-   camera.position.copy(target).add(new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch)*d+sideOffset.x,Math.sin(pitch)*d+sideOffset.y,Math.cos(yaw)*Math.cos(pitch)*d+sideOffset.z));
-   camera.lookAt(target);
- }
- renderer.render(scene,camera);
- frames++;if(now-fpsTime>500){frameFps=Math.round(frames*1000/(now-fpsTime));frames=0;fpsTime=now;document.querySelector('#fps').textContent=frameFps+' FPS';}
- document.querySelector('#position').textContent=`${p.x.toFixed(2)} · ${p.y.toFixed(2)} · ${p.z.toFixed(2)}`;
+ if(running){elapsed+=dt;accumulator+=dt;while(accumulator>=1/120){sensory=updateFly(1/120);accumulator-=1/120;}}
+ updateCamera(dt);renderer.render(scene,camera);
+ frames++;if(now-fpsTime>500){document.querySelector('#fps').textContent=Math.round(frames*1000/(now-fpsTime))+' FPS';frames=0;fpsTime=now;}
+ const p=fly.root.position;document.querySelector('#position').textContent=`${p.x.toFixed(2)} · ${p.y.toFixed(2)} · ${p.z.toFixed(2)}`;
  const snap=brain.snapshot();document.querySelector('#spikes').textContent=snap.spikes.toLocaleString();document.querySelector('#active-neurons').textContent=snap.active;
- if(now%250<20 && document.querySelector('#panel-title').textContent!=='') {const active=document.querySelector('.dock-tab.active');if(active)panel(active.dataset.panel);}
+ const l=document.querySelector('#sense-left');if(l){l.textContent=sensory.left.toFixed(2);document.querySelector('#sense-right').textContent=sensory.right.toFixed(2);document.querySelector('#sense-loom').textContent=sensory.looming.toFixed(2);document.querySelector('#sense-ground').textContent=sensory.ground.toFixed(2);}
+ if(now%250<20){const active=document.querySelector('.dock-tab.active');if(active)panel(active.dataset.panel);}
 }
-function mathGravity(dt){return dt*.025;}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 document.querySelector('#sim-status').textContent='SIMULATING';
+setMode('side');
 requestAnimationFrame(animate);

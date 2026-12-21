@@ -10,7 +10,7 @@ export class LIFNetwork {
     this.totalSpikes = 0;
     this.tick = 0;
     this.tau = 9;
-    this.threshold = 0.72;
+    this.threshold = 0.30;
     this.weights = Array.from({length:this.size},(_,i)=>{
       const row=new Float32Array(this.size);
       for(let j=0;j<this.size;j++){

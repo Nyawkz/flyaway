@@ -27,9 +27,9 @@ new ResizeObserver(resize).observe(canvas);resize();
 function setMode(m){
   mode=m;document.querySelectorAll('[data-camera]').forEach(b=>b.classList.toggle('active',b.dataset.camera===m));
   const p=fly.root.position;
-  if(m==='side'){cameraPosition.set(p.x+3.2,p.y+1.4,p.z+5.4);yaw=Math.atan2(cameraPosition.x-p.x,cameraPosition.z-p.z);pitch=.12;}
-  if(m==='third'){cameraPosition.set(p.x+2.2,p.y+2.1,p.z+4.4);yaw=Math.atan2(cameraPosition.x-p.x,cameraPosition.z-p.z);pitch=.22;}
-  if(m==='first'){cameraPosition.set(p.x,p.y+.13,p.z+.05);yaw=fly.root.rotation.y+Math.PI;pitch=0;}
+  if(m==='side'){cameraPosition.set(p.x+3.2,p.y+1.4,p.z+5.4);yaw=Math.atan2(p.x-cameraPosition.x,p.z-cameraPosition.z);pitch=.12;}
+  if(m==='third'){cameraPosition.set(p.x+2.2,p.y+2.1,p.z+4.4);yaw=Math.atan2(p.x-cameraPosition.x,p.z-cameraPosition.z);pitch=.22;}
+  if(m==='first'){cameraPosition.set(p.x,p.y+.13,p.z+.05);yaw=fly.root.rotation.y;pitch=0;}
 }
 document.querySelectorAll('[data-camera]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.camera)));
 canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.pointerId};canvas.setPointerCapture(e.pointerId);});

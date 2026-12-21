@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080d12">
+  <meta name="description" content="FlyAway — an embodied Drosophila neural simulation.">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./src/ui/styles.css">
+  <title>FlyAway — Digital Fly</title>
+</head>
+<body>
+  <main id="app">
+    <section id="viewport" aria-label="3D fly simulation">
+      <canvas id="scene"></canvas>
+      <div class="topbar">
+        <div class="brand"><span class="brand-mark">F</span><span>FLYAWAY</span><small>NEURAL SIMULATION</small></div>
+        <div class="status"><i id="sim-indicator"></i><span id="sim-status">INITIALIZING</span><span id="fps">-- FPS</span></div>
+      </div>
+      <div class="view-switcher" role="group" aria-label="Camera mode">
+        <button data-camera="side" class="active">SIDE</button>
+        <button data-camera="third">3RD PERSON</button>
+        <button data-camera="first">1ST PERSON</button>
+      </div>
+      <div class="telemetry">
+        <div><label>POSITION</label><strong id="position">0.00 · 0.00 · 0.00</strong></div>
+        <div><label>NEURAL SPIKES</label><strong id="spikes">0</strong></div>
+        <div><label>ACTIVE NEURONS</label><strong id="active-neurons">0</strong></div>
+      </div>
+      <div class="bottom-controls">
+        <div class="joystick-wrap"><div class="joystick" id="joystick"><div class="stick" id="stick"></div></div><span>MOVE</span></div>
+        <div class="control-hint">DRAG TO MOVE · DRAG SCENE TO ORBIT · SCROLL TO ZOOM</div>
+        <button id="pause" class="pause-button" aria-label="Pause simulation">Ⅱ</button>
+      </div>
+    </section>
+    <aside class="dock">
+      <button class="dock-tab active" data-panel="brain">BRAIN</button>
+      <button class="dock-tab" data-panel="activity">ACTIVITY</button>
+      <button class="dock-tab" data-panel="anatomy">ANATOMY</button>
+      <button class="dock-tab" data-panel="environment">WORLD</button>
+    </aside>
+    <section class="inspector" id="inspector">
+      <div class="panel-heading"><div><span class="eyebrow">NEURAL SYSTEM</span><h1 id="panel-title">Brain overview</h1></div><span class="live-tag">● LIVE</span></div>
+      <div id="panel-content"></div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

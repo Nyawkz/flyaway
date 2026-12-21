@@ -79,15 +79,20 @@ function updateFly(dt){
 }
 let sensory={};
 function updateCamera(dt){
+ const p=fly.root.position;
+ if(mode==='first'){yaw=fly.root.rotation.y;pitch=0;cameraPosition.set(p.x,p.y+.13,p.z);}
  cameraForward.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).normalize();
  cameraRight.crossVectors(cameraForward,worldUp).normalize();
- // WASD-like virtual joystick: forward/back and strafe in camera plane.
- cameraPosition.addScaledVector(cameraForward,moveY*dt*5.2);
- cameraPosition.addScaledVector(cameraRight,moveX*dt*5.2);
- if(mode==='first'){
-   const p=fly.root.position;cameraPosition.lerp(new THREE.Vector3(p.x,p.y+.13,p.z),1-Math.exp(-dt*8));
+ // In observer mode the stick flies the camera independently through 3D space.
+ if(mode==='side'){
+   cameraPosition.addScaledVector(cameraForward,moveY*dt*5.2);
+   cameraPosition.addScaledVector(cameraRight,moveX*dt*5.2);
  }
- cameraTarget.copy(cameraPosition).add(cameraForward);
+ if(mode==='third'){
+   const desired=p.clone().addScaledVector(cameraForward,-4.4).add(new THREE.Vector3(0,.35,0));
+   cameraPosition.lerp(desired,1-Math.exp(-dt*5));
+   cameraTarget.copy(p).add(new THREE.Vector3(0,.12,0));
+ }else cameraTarget.copy(cameraPosition).add(cameraForward);
  camera.lookAt(cameraTarget);
 }
 function animate(now){

@@ -18,6 +18,7 @@ self.addEventListener("activate", event => {
 });
 self.addEventListener("message", event => {
   if (event.data?.type === "GET_APP_VERSION") event.ports?.[0]?.postMessage({version:APP_VERSION});
+  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
 });
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;

@@ -62,9 +62,9 @@ export class LIFNetwork {
     const leftVision=avg(0,16),rightVision=avg(16,32);
     const cpg=avg(72,88);
     const avoid=avg(56,64);
-    const turnSignal=(rightVision-leftVision)*2.8;
-    this.motor.forward=Math.max(0,Math.min(1,.22+cpg*5.2-looming*.42));
-    this.motor.turn=Math.max(-1,Math.min(1,turnSignal+Math.sin(this._phase*.43)*.10));
+    const turnSignal=(leftVision-rightVision)*2.1;
+    this.motor.forward=Math.max(0,Math.min(1,.30+cpg*4.4-looming*.58));
+    this.motor.turn=Math.max(-.72,Math.min(.72,turnSignal));
     this.motor.climb=Math.max(-1,Math.min(1,(ceiling-ground)*.9+Math.sin(this._phase*.7)*.12));
     this.motor.wing=Math.max(.15,Math.min(1,.32+cpg*4.5));
     this.motor.leg=Math.max(0,Math.min(1,.12+avoid*2));

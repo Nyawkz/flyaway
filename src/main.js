@@ -58,22 +58,42 @@ document.querySelectorAll('[data-panel]').forEach(b=>b.addEventListener('click',
 panel('brain');
 
 function updateFly(dt){
- const p=fly.root.position,heading=fly.root.rotation.y;
- // Simple forward-facing visual field and boundary/ground sensors.
- const left=clamp(.12+Math.max(0,Math.sin(elapsed*.31+1.1))*.18+Math.max(0,-p.x)*.055,0,1);
- const right=clamp(.12+Math.max(0,Math.sin(elapsed*.27+3.2))*.18+Math.max(0,p.x)*.055,0,1);
- const edge=Math.max(Math.abs(p.x)/7,Math.abs(p.z)/7);
- const looming=clamp((edge-.48)*1.9,0,1);
- const ground=clamp((.55-p.y)*.8,0,1),ceiling=clamp((p.y-3.1)*.7,0,1);
- const motor=brain.step({left,right,looming,odor:.12+Math.max(0,Math.sin(elapsed*.16))*.08,ground,ceiling},1/120);
- // Motor neurons alone drive body translation and orientation.
- fly.root.rotation.y+=motor.turn*dt*.82;
- const forward=new THREE.Vector3(Math.sin(fly.root.rotation.y),0,Math.cos(fly.root.rotation.y));
- const desired=forward.multiplyScalar(.62+motor.forward*1.15);
- velocity.lerp(desired,1-Math.exp(-dt*1.8));
+ const p=fly.root.position;
+ const heading=fly.root.rotation.y;
+ const forward=new THREE.Vector3(Math.sin(heading),0,Math.cos(heading));
+ const rightAxis=new THREE.Vector3(Math.cos(heading),0,-Math.sin(heading));
+ // Cast three short virtual visual rays into the bounded environment.
+ const rayDistance=(direction)=>{
+   const limits=[];
+   if(direction.x>1e-5) limits.push((7-p.x)/direction.x);
+   if(direction.x< -1e-5) limits.push((-7-p.x)/direction.x);
+   if(direction.z>1e-5) limits.push((7-p.z)/direction.z);
+   if(direction.z< -1e-5) limits.push((-7-p.z)/direction.z);
+   return Math.max(0,Math.min(...limits.filter(v=>v>=0)));
+ };
+ const leftDir=forward.clone().addScaledVector(rightAxis,-.62).normalize();
+ const centerDir=forward;
+ const rightDir=forward.clone().addScaledVector(rightAxis,.62).normalize();
+ const left=clamp(1-rayDistance(leftDir)/5,0,1);
+ const right=clamp(1-rayDistance(rightDir)/5,0,1);
+ const looming=clamp(1-rayDistance(centerDir)/5,0,1);
+ const ground=clamp((.35-p.y)*1.2,0,1);
+ const ceiling=clamp((p.y-3.25)*1.2,0,1);
+ const motor=brain.step({left,right,looming,odor:.12,ground,ceiling},1/120);
+ // The neural motor output controls turning; no constant circular steering term.
+ fly.root.rotation.y+=motor.turn*dt*1.05;
+ const nextForward=new THREE.Vector3(Math.sin(fly.root.rotation.y),0,Math.cos(fly.root.rotation.y));
+ const cruise=.82+motor.forward*.78-looming*.18;
+ const desired=nextForward.multiplyScalar(Math.max(.28,cruise));
+ velocity.lerp(desired,1-Math.exp(-dt*1.35));
  p.addScaledVector(velocity,dt);
- p.y=clamp(p.y+motor.climb*dt*.42+Math.sin(elapsed*3.1)*dt*.12,-.45,3.8);
- if(Math.abs(p.x)>7 || Math.abs(p.z)>7) fly.root.rotation.y+=Math.sign(-p.x*Math.sin(heading)-p.z*Math.cos(heading))*dt*1.8;
+ p.y=clamp(p.y+motor.climb*dt*.28,-.35,3.65);
+ // Hard safety recovery only if numerical drift carries the fly outside the world.
+ if(Math.abs(p.x)>7.15 || Math.abs(p.z)>7.15){
+   p.x=clamp(p.x,-7.15,7.15);p.z=clamp(p.z,-7.15,7.15);
+   fly.root.rotation.y+=Math.PI*.65;
+   velocity.multiplyScalar(.35);
+ }
  fly.update(motor,elapsed);
  return {left,right,looming,ground,ceiling};
 }

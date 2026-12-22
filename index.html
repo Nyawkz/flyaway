@@ -4,8 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#080d12">
-  <meta name="description" content="FlyAway — an embodied Drosophila neural simulation.">
+  <meta name="description" content="FlyAway — an autonomous digital fly and neural simulation.">
   <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./src/ui/styles.css">
   <title>FlyAway — Digital Fly</title>
 </head>
@@ -14,7 +15,7 @@
     <section id="viewport" aria-label="3D fly simulation">
       <canvas id="scene"></canvas>
       <div class="topbar">
-        <div class="brand"><span class="brand-mark">F</span><span>FLYAWAY</span><small>NEURAL SIMULATION</small></div>
+        <div class="brand"><span class="brand-mark">F</span><span>FLYAWAY</span><small>NEURAL SIMULATION · V<span id="app-version">2</span></small></div>
         <div class="status"><i id="sim-indicator"></i><span id="sim-status">INITIALIZING</span><span id="fps">-- FPS</span></div>
       </div>
       <div class="view-switcher" role="group" aria-label="Camera mode">
@@ -28,17 +29,22 @@
         <div><label>ACTIVE NEURONS</label><strong id="active-neurons">0</strong></div>
       </div>
       <div class="bottom-controls">
-        <div class="joystick-wrap"><div class="joystick" id="joystick"><div class="stick" id="stick"></div></div><span>CAMERA</span></div>
-        <div class="control-hint">STICK: FLY CAMERA · DRAG: LOOK AROUND · SCROLL: DOLLY</div>
-        <button id="pause" class="pause-button" aria-label="Pause simulation">Ⅱ</button>
+        <div class="joystick-wrap"><div class="joystick" id="joystick" aria-label="Move observer camera"><div class="stick" id="stick"></div></div><span>CAMERA</span></div>
+        <div class="control-hint">STICK: MOVE CAMERA · DRAG: LOOK · SCROLL: DOLLY</div>
+        <button id="pause" class="pause-button" aria-label="Pause simulation" title="Pause simulation">Ⅱ</button>
+      </div>
+      <div id="update-banner" class="update-banner" hidden>
+        <span>NEW VERSION AVAILABLE</span>
+        <button id="update-now">UPDATE</button>
+        <button id="update-later" aria-label="Dismiss update">×</button>
       </div>
     </section>
-    <aside class="dock">
-      <button class="dock-tab active" data-panel="brain">BRAIN</button>
-      <button class="dock-tab" data-panel="activity">ACTIVITY</button>
-      <button class="dock-tab" data-panel="anatomy">ANATOMY</button>
-      <button class="dock-tab" data-panel="environment">WORLD</button>
-    </aside>
+    <nav class="dock" aria-label="Simulation panels">
+      <button class="dock-tab active" data-panel="brain" aria-label="Brain" title="Brain"><span class="tab-icon">◉</span><span>BRAIN</span></button>
+      <button class="dock-tab" data-panel="activity" aria-label="Activity" title="Activity"><span class="tab-icon">⌁</span><span>ACTIVITY</span></button>
+      <button class="dock-tab" data-panel="anatomy" aria-label="Anatomy" title="Anatomy"><span class="tab-icon">✣</span><span>ANATOMY</span></button>
+      <button class="dock-tab" data-panel="environment" aria-label="World" title="World"><span class="tab-icon">◎</span><span>WORLD</span></button>
+    </nav>
     <section class="inspector" id="inspector">
       <div class="panel-heading"><div><span class="eyebrow">NEURAL SYSTEM</span><h1 id="panel-title">Brain overview</h1></div><span class="live-tag">● LIVE</span></div>
       <div id="panel-content"></div>

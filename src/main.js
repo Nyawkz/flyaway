@@ -105,7 +105,39 @@ function animate(now){
  const l=document.querySelector('#sense-left');if(l){l.textContent=sensory.left.toFixed(2);document.querySelector('#sense-right').textContent=sensory.right.toFixed(2);document.querySelector('#sense-loom').textContent=sensory.looming.toFixed(2);document.querySelector('#sense-ground').textContent=sensory.ground.toFixed(2);}
  if(now%250<20){const active=document.querySelector('.dock-tab.active');if(active)panel(active.dataset.panel);}
 }
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+const APP_VERSION=2;
+document.querySelector('#app-version').textContent=String(APP_VERSION);
+async function checkForUpdates(){
+  if(!('serviceWorker' in navigator))return;
+  try{
+    const registration=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+    await navigator.serviceWorker.ready;
+    const worker=navigator.serviceWorker.controller||registration.active;
+    if(!worker)return;
+    const localVersion=await new Promise(resolve=>{
+      const channel=new MessageChannel();
+      const timeout=setTimeout(()=>resolve(APP_VERSION),1200);
+      channel.port1.onmessage=e=>{clearTimeout(timeout);resolve(Number(e.data?.version)||APP_VERSION);};
+      worker.postMessage({type:'GET_APP_VERSION'},[channel.port2]);
+    });
+    const response=await fetch('./version.json',{cache:'no-store'});
+    if(!response.ok)return;
+    const remote=await response.json();
+    if(Number(remote.version)>localVersion){
+      document.querySelector('#update-banner').hidden=false;
+      document.querySelector('#update-now').onclick=async()=>{
+        await registration.update();
+        const keys=await caches.keys();
+        await Promise.all(keys.filter(k=>k.startsWith('flyaway-shell-')).map(k=>caches.delete(k)));
+        location.reload();
+      };
+      document.querySelector('#update-later').onclick=()=>document.querySelector('#update-banner').hidden=true;
+    }
+  }catch(error){console.warn('Version check unavailable:',error);}
+}
+checkForUpdates();
+
 document.querySelector('#sim-status').textContent='SIMULATING';
 setMode('side');
 requestAnimationFrame(animate);

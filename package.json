@@ -1,11 +1,11 @@
 {
   "name": "flyaway",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Browser-based embodied Drosophila neural simulation",
+  "description": "Browser-based autonomous Drosophila neural simulation",
   "scripts": {
-    "start": "npx serve .",
-    "check": "node --check src/main.js"
+    "start": "npx --yes serve .",
+    "check": "node --check src/main.js && node --check src/brain/lif.js && node --check src/fly/model.js"
   }
 }
